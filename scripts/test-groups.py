@@ -321,6 +321,7 @@ SUITES: dict[str, dict[str, object]] = {
                     "legacy_wiring",
                     "noise",
                     "router",
+                    "region_worker",
                     "simplex",
                     "surface",
                     "f32_worldgen",
