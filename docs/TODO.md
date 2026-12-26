@@ -328,10 +328,15 @@
       入站 zlib 解压器池与单次分配的压缩帧已接入（PERFORMANCE 3.70）；
       区块压缩发送仍是“压缩后复制进帧”，未做到真正零拷贝。
 
-- [~] 实体 tick 与 AI 的分区/批处理（2026-12-10 已完成批处理阶段）：玩家目标
-      按维度分桶、模拟距离缓存、trackedAlive 相邻帧比较跳过无变化清理、
-      地面/水体列批量读取。隔离 benchmark 中位 556→204µs（−63%）；仍缺
-      完整 AI 目标/寻路的分区与并行。
+- [x] 实体 tick 与 AI 的分区/批处理（2026-12-10 完成批处理；2026-12-26 完成
+      跨生物 AI 分区并行）：新增有界复用工作池 `aiWorkerPool` 与每工作协程
+      4 槽区块缓存 `aiChunkReader` + 单锁列探针 `SurfaceColumnProbe` /
+      `SurfaceTerrainProbe`，并行预计算目标感知 + 3D DDA 视线、环境碰撞盒/
+      炼药锅、成年僵尸海龟蛋扫描与地面 A*（含 3D 洞穴回退），串行阶段按
+      世代号采纳结果以保持 100% 确定性与 RNG 顺序。2 核实测（`-count=3`）：
+      `BenchmarkMobAITick` 中位 293.4→230.5µs（−21.4%，15 allocs/op 零新增），
+      128 僵尸跨区绕障 A* `BenchmarkMobAIParallelPathfinding` 从 299.7→66.8ms
+      （4.48× 加速，分配 651.7→246.0 KB/op，−62.3%）。
 
 - [~] 每玩家/每区块内存基线：`TestChunkStorageFootprint` 对每区块 section
       存储有确定性上限，`TestChunkMemoryDemo` 可手工测量 HeapAlloc；
@@ -800,17 +805,25 @@
 
 ###### E2. AI/实体 tick 性能
 
-- [~] 基于 benchmark/profile 推进 AI 目标选择与寻路分区/并行：2026-12-22
-      已按 profile 优化目标/猎物扫描（每 tick 复用的 `mobQueryIndex`，消除
-      O(N²) 全表扫描）、环境方块扫描复用、流体状态表、海龟蛋/唱片机列读取、
-      三维 A* scratch 池 + 无闭包 checker + 路径缓冲复用；跨生物 AI 分区/并行
-      仍未实现（当前仅单 goroutine tick）。
+- [x] 基于 benchmark/profile 推进 AI 目标选择与寻路分区/并行：2026-12-26
+      在 `internal/server/ai_parallel.go` 与 `internal/world/pathfind.go`
+      落地有界工作池 `aiWorkerPool`（上限 16，空闲 2s 自动回收，调用线程执行
+      第 0 分区）、每工作协程 `aiChunkReader`（4 槽直接映射 `*world.Chunk`
+      缓存）与单锁列探针 `SurfaceColumnProbe` / `SurfaceTerrainProbe`；
+      同步消除 `tickMobs` 与 `senseMob` 的重复目标感知，2 核实测
+      `BenchmarkMobAITick` 中位 293.4→230.5µs（−21.4%，零新增分配），
+      `BenchmarkMobAIParallelPathfinding` 128 僵尸绕障 A* 299.7→66.8ms（4.48×）。
 
-- [~] 批处理实体环境/目标/路径更新，避免单线程 tick 阻塞：同 tick 内环境
-      碰撞盒扫描与目标索引已合并/缓存，路径 A* 表复用；未引入异步/并行分区。
+- [x] 批处理实体环境/目标/路径更新，避免单线程 tick 阻塞：`prepareMobAIBatchLocked`
+      按分区并行预计算只读目标感知与 3D DDA 视线、环境方块/炼药锅、僵尸海龟蛋
+      与地面 A*（含栈上局部 `mobPathCheck` 的 3D 洞穴回退），并单线程预填充猪灵
+      金甲缓存、按批次实际出现维度解析世界；串行阶段仅做确定性状态提交。
 
-- [~] 保持 race 测试与行为 trace 一致：AI/neural trace golden 全部通过；
-      race 由 GitHub Actions 最新提交验证（本地 Windows 缺 CGO/gcc）。
+- [x] 保持 race 测试与行为 trace 一致：新增 `TestAIParallelBatchMatchesSerial`、
+      `TestAIParallelTickMobsAdoptsPathsAndNoRace`、`TestAIParallelGround3DFallbackNoRace`、
+      `TestAIWorkerPoolCloseIsIdempotent`；Linux 下 `go test -race` 全量覆盖
+      `TestMobAITrace|TestGoalSelector|TestAI|TestE2|TestF38|TestF46Path|TestF87`
+      零数据竞争、`ai_trace.golden` 完全一致。
 
 ###### E3. 内存与稳定性基线
 

@@ -17,6 +17,7 @@ type aiSenses struct {
 	nearest           *session
 	nearestDistance   float64
 	nearestDistanceSq float64
+	nearestIdx        int
 
 	nearestPlayer           *session
 	nearestPlayerDistanceSq float64
@@ -34,10 +35,12 @@ type aiSenses struct {
 	attackerPlayer     *session
 	attackerDistance   float64
 	attackerDistanceSq float64
+	attackerIdx        int
 
 	retained           *session
 	retainedDistance   float64
 	retainedDistanceSq float64
+	retainedIdx        int
 
 	playerDistance   float64
 	playerDistanceSq float64
@@ -53,103 +56,16 @@ func (s *Server) senseMob(ctx *aiContext) {
 		return
 	}
 	m := ctx.m
-	stats := ctx.stats
-	senses := &ctx.senses
-	*senses = aiSenses{
-		nearestDistance:   math.MaxFloat64,
-		nearestDistanceSq: math.MaxFloat64,
-
-		nearestPlayerDistanceSq: math.MaxFloat64,
-
-		ownerAttackerDistance:   math.MaxFloat64,
-		ownerAttackerDistanceSq: math.MaxFloat64,
-
-		ownerTargetDistance:   math.MaxFloat64,
-		ownerTargetDistanceSq: math.MaxFloat64,
-
-		attackerDistance:   math.MaxFloat64,
-		attackerDistanceSq: math.MaxFloat64,
-
-		retainedDistance:   math.MaxFloat64,
-		retainedDistanceSq: math.MaxFloat64,
-
-		playerDistance:   math.MaxFloat64,
-		playerDistanceSq: math.MaxFloat64,
+	if ctx.sensesReady && m.X == ctx.sensesX && m.Y == ctx.sensesY && m.Z == ctx.sensesZ {
+		return
 	}
-
-	for i := range ctx.targets {
-		target := &ctx.targets[i]
-		dx := target.x - m.X
-		dy := target.y - m.Y
-		dz := target.z - m.Z
-		horizontalDistanceSq := dx*dx + dz*dz
-		distanceSq := horizontalDistanceSq + dy*dy
-		if horizontalDistanceSq < senses.playerDistanceSq {
-			senses.playerDistanceSq = horizontalDistanceSq
-			senses.nearestPlayer = target.player
-		}
-		if distanceSq < senses.nearestPlayerDistanceSq {
-			senses.nearestPlayerDistanceSq = distanceSq
-		}
-		if m.Tamed && m.Owner != "" && target.player.name == m.Owner {
-			senses.ownerPlayer = target.player
-		}
-		// 驯服狼的主人的最近攻击者（玩家）优先级高于普通索敌。
-		if m.Kind == mobWolf && m.Tamed && senses.ownerPlayer != nil && target.attackable &&
-			target.player.entityID == senses.ownerPlayer.lastHurtEntityID.Load() &&
-			s.worldAge.Load()-senses.ownerPlayer.lastHurtAt.Load() <= 200 {
-			senses.ownerAttacker = target.player
-			senses.ownerAttackerDistanceSq = horizontalDistanceSq
-		}
-		if m.Kind == mobWolf && m.Tamed && senses.ownerPlayer != nil && target.attackable &&
-			target.player.entityID == senses.ownerPlayer.lastAttackEntityID.Load() &&
-			s.worldAge.Load()-senses.ownerPlayer.lastAttackAt.Load() <= 200 {
-			senses.ownerTarget = target.player
-			senses.ownerTargetDistanceSq = horizontalDistanceSq
-		}
-		if m.HurtByName != "" && target.player.name == m.HurtByName && target.attackable &&
-			!(horizontalDistanceSq > 4 && target.invisible) {
-			senses.attackerPlayer = target.player
-			senses.attackerDistanceSq = horizontalDistanceSq
-		}
-		if m.TargetName != "" && target.player.name == m.TargetName && target.attackable &&
-			!(horizontalDistanceSq > 4 && target.invisible) {
-			senses.retained = target.player
-			senses.retainedDistanceSq = horizontalDistanceSq
-		}
-		// 距离先判：大多数玩家都比当前最近目标远，能跳过效果/装备查询。
-		if horizontalDistanceSq < senses.nearestDistanceSq && target.attackable &&
-			!(m.Kind == mobPiglin && !m.Angry && target.wearsGoldArmor()) &&
-			!(horizontalDistanceSq > 4 && target.invisible) {
-			// 普通索敌要求视线（近似原版 NearestAttackableTargetGoal 的
-			// mustSee）：被墙挡住的玩家不算“最近的可见玩家”。
-			if horizontalDistanceSq <= stats.followRange*stats.followRange &&
-				!s.aiTargetSightClear(m, target.x, target.y, target.z) {
-				continue
-			}
-			senses.nearestDistanceSq = horizontalDistanceSq
-			senses.nearest = target.player
-		}
+	w := ctx.w
+	if w == nil {
+		w = s.worldFor(m.Dim)
 	}
-
-	if senses.nearest != nil {
-		senses.nearestDistance = math.Sqrt(senses.nearestDistanceSq)
-	}
-	if senses.ownerAttacker != nil {
-		senses.ownerAttackerDistance = math.Sqrt(senses.ownerAttackerDistanceSq)
-	}
-	if senses.ownerTarget != nil {
-		senses.ownerTargetDistance = math.Sqrt(senses.ownerTargetDistanceSq)
-	}
-	if senses.attackerPlayer != nil {
-		senses.attackerDistance = math.Sqrt(senses.attackerDistanceSq)
-	}
-	if senses.retained != nil {
-		senses.retainedDistance = math.Sqrt(senses.retainedDistanceSq)
-	}
-	if senses.nearestPlayer != nil {
-		senses.playerDistance = math.Sqrt(senses.playerDistanceSq)
-	}
+	ctx.senses = computeMobSenses(s, w, m, ctx.stats, ctx.targets)
+	ctx.sensesReady = true
+	ctx.sensesX, ctx.sensesY, ctx.sensesZ = m.X, m.Y, m.Z
 }
 
 // aiBrainSensors 是一次 Brain tick 的结构化环境/状态快照（Phase 4.1）。
