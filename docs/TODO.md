@@ -104,7 +104,12 @@
 
 - [~] 跨区块树冠冲突顺序与 region feature 合并顺序对齐原版：
       固定 raster R0/R1/R2 与 8 种邻区升降顺序均无法复现官方并行 worker 的
-      跨区块 feature 顺序；作为已知限制记录。
+      跨区块 feature 顺序；作为已知限制记录。2026-12-26 已把内层 placed_feature
+      的 placement 链统一按原版逐位置递归执行（旧实现按 modifier 批量处理会
+      改变随机消费顺序），并让树干/树冠谓词直接查询 #minecraft:replaceable_by_trees
+      标签、移除 treeFits 对原木的错误放行、修正 cherry placeDirt 采样顺序；
+      回归 `TestTreeReplaceableByTreesUsesOfficialTag`、
+      `TestTreeFitsRejectsLogsAndAcceptsLeaves`。
 
 - [~] `place_on_ground`、`attached_to_leaves`、`alter_ground`、`beehive`、
       `pale_moss`、`creaking_heart` 装饰器逐项对拍：已按反编译实现并加单测，
@@ -113,10 +118,15 @@
 - [ ] geode、iceberg、dripstone、sculk patch、root system、monster room、
       end spike 建立单地物参考（iceberg/sculk/root/monster room/end spike 仍待）
 
-- [ ] 矿石 `discard=0`（iron/copper/redstone）定位残差；海草/海带位置偏差；
-      苔藓 patch 剩余一半；滴水石簇/树木/试炼密室尚未对齐。
+- [~] 矿石 `discard=0`（iron/copper/redstone）定位残差；海草/海带位置偏差；
+      苔藓 patch 剩余一半；滴水石簇/树木/试炼密室尚未对齐。2026-12-26 已按
+      反编译 `eys` 修正 visited 闭区间索引容量与“先标记 visited 再检查
+      WorldGenRegion.ensureCanWrite”的顺序；未取得官方参考世界复跑残差。
 
-- [ ] `OCEAN_FLOOR_WG` 高度门槛导致的矿石/团块残差单独定位
+- [~] `OCEAN_FLOOR_WG` 高度门槛导致的矿石/团块残差单独定位：2026-12-26
+      修正 `GeneratedChunk` 增量高度图与 `RecalculateHeights` 使用官方
+      `BlockState.blocksMotion` 谓词（此前把雪层/花草等计为地板），回归
+      `TestOceanFloorHeightIgnoresNonBlocksMotionStates`；未取得官方参考世界复跑。
 
 **验收**：森林 4×4 树方块参考为 0；单地物参考全部有记录；没有“类型已接入
 但从未对拍”的地物。
@@ -132,12 +142,19 @@
 - [~] 实现并验证 `Beardifier` 的 `ground_level_delta`：模板片段写入
       `groundLevelDelta=1`，Beardifier 单元测试通过；逐结构残差对拍仍待。
 
-- [ ] 展开结构片段的完整子盒，不再按整块近似
+- [~] 展开结构片段的完整子盒，不再按整块近似：2026-12-26 专用生成器
+      （矿洞/要塞）记录 fill 子盒并持久化 `beard_boxes`，片段 origin 修正为
+      实际最小角；Beardifier 对每个子盒生成 rigid，池片段仅 projection=rigid
+      参与，专用片段 ground_level_delta=0，stronghold 带入 terrain_adaptation
+      `minecraft:bury`。回归 `TestStrongholdMineshaftBeardifierSubBoxes`；
+      完整官方逐方块残差复跑仍待参考世界。
 
 - [ ] 对比启用/禁用 Beardifier 的残差，确认每个结构家族都变好
 
-- [ ] 建立结构家族参考矩阵：村庄、矿洞、要塞、海底神殿、林地府邸、
+- [~] 建立结构家族参考矩阵：村庄、矿洞、要塞、海底神殿、林地府邸、
       远古城市、试炼密室、堡垒遗迹、下界要塞、末地城、折跃门
+      （`docs/STRUCTURE_MATRIX.md` 已含家族 vancmp 残差与
+      `testdata/structure_reference_matrix.txt` 固定摘要矩阵）
 
 **验收**：村庄 16 区块参考显著下降并最终为 0；每个结构家族至少有一个官方
 参考；Beardifier 改动不再出现“启用后残差反而增大”。
@@ -229,8 +246,11 @@
       `fluidSurfaceHeight` 含水方块为 8/9（上方流体 1.0），找坡不再穿过源；
       实体入水/推动/碰撞盒按流体顶面判定。新增 `TestC2FluidDecayAndSlopeMatrix`
       与 `TestC2LavaOverworldSpreadDecay` 覆盖水/岩浆（主世界/下界）
-      delay/dropOff/slope 与实际等级衰减。仍缺：真实客户端水面视觉与
-      下雨/细雪等外部更新。
+      delay/dropOff/slope 与实际等级衰减。2026-12-26 补齐 `tickFluid` 在
+      水位重算后同 tick 继续 spread、LavaFluid 高度回升 1/4 概率 ×4 延迟、
+      `fluidBlocksMotion`/无限水下方支撑改用官方 blocksMotion，回归
+      `TestFluidTickContinuesSpreadAfterLevelUpdate`。仍缺：真实客户端水面
+      视觉与下雨/细雪等外部更新。
 
 - [~] 三叉戟附魔：忠诚（命中后返回并保留附魔/组件）、引雷（雷暴命中生成
       指定位置闪电）、穿刺（对 `sensitive_to_impaling` 目标每级 +2.5）、
@@ -439,16 +459,24 @@
       支撑移除时沿同列向上传播；空气方块更新统一触发上方重力方块。铁砧落地伤害与
       概率损坏（anvil→chipped→damaged→破碎不掉落，保留 facing）已接入并覆盖
       `TestFallingAnvilDegradeChanceFormula`、`TestFallingAnvilDegradeStatePreservesFacing`；
-      坠落石钟乳（按锥体长度设置 hurtEntities）与画实体交互仍待补齐验证。
+      2026-12-26 按原版 `FallingBlock.isFree` 支持空气/火/液体/#replaceable 穿过，
+      沙/砂砾/铁砧/龙蛋可穿水落底，混凝土只在接触水时凝固、不再因岩浆凝固，
+      并覆盖落地相邻水固化；回归 `TestFallingSandAndDragonEggPassThroughWater`、
+      `TestFallingConcreteDoesNotHardenOnLava`。坠落石钟乳（按锥体长度设置
+      hurtEntities）与画实体交互仍待补齐验证。
 
 - [~] 甘蔗：支撑/邻水放置校验、随机刻 age 增长、三格高度限制、骨粉
-      追加顶格、同层水源被移除后的整列掉落（`TestSugarCaneLosesWater`）
-      已接入；掉落表/客户端视觉仍待。
+      追加顶格、水源被移除后的整列掉落（`TestSugarCaneLosesWater`）
+      已接入；2026-12-26 按原版修正水必须在支撑方块同层（y-1）且下方为
+      #dirt/#sand/甘蔗，回归 `TestSugarCaneWaterMustBeAdjacentToSupport`；
+      掉落表/客户端视觉仍待。
 
 - [~] 脚手架：下方完整支撑/下方脚手架/水平相邻脚手架放置校验、放置时
   `distance`/`bottom`/`waterlogged` 计算、放置后邻居距离传播，以及支撑
   被移除后的整链掉落已完成；`minecraft:climbable` 标签下的持续上升与
-  支撑移除均有回归测试。洞穴藤蔓（上方同族/完整底面支撑）与大滴水叶/茎
+  支撑移除均有回归测试。2026-12-26 修正 `bottom=distance>0 且下方不是
+  脚手架`、支撑判定用 `isFaceSturdy(UP)`（顶半砖等），waterlogged 仅
+  目标格为水源时成立，回归 `TestScaffoldingBottomAndSturdySupport`。洞穴藤蔓（上方同族/完整底面支撑）与大滴水叶/茎
   （下方 big_dripleaf/big_dripleaf_stem/big_dripleaf_placeable，茎另需上方
   茎/叶片）的支撑移除链已按反编译补齐（`TestCaveVinesDropWhenCeilingRemoved`、
   `TestCaveVinesKeepWhenSturdySlabAbove`、`TestBigDripleafChainDropsWhenGroundRemoved`、
