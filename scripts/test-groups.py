@@ -216,6 +216,7 @@ SUITES: dict[str, dict[str, object]] = {
                     "level_state",
                     "light_",
                     "lightning",
+                    "memory_baseline",
                     "metrics",
                     "movement",
                     "f29_move",
