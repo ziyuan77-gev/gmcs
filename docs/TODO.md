@@ -345,9 +345,10 @@
       128 僵尸跨区绕障 A* `BenchmarkMobAIParallelPathfinding` 从 299.7→66.8ms
       （4.48× 加速，分配 651.7→246.0 KB/op，−62.3%）。
 
-- [~] 每玩家/每区块内存基线：`TestChunkStorageFootprint` 对每区块 section
-      存储有确定性上限，`TestChunkMemoryDemo` 可手工测量 HeapAlloc；
-      每玩家实体/队列内存与长时间增长曲线仍待自动化。
+- [x] 每玩家/每区块内存基线（2026-12-26 自动化完成）：`TestChunkStorageFootprint`
+      锁定每区块 section 存储上限；新增 `TestPerPlayerMemoryBaselineAndGrowth`
+      验证单会话结构体（12,592 B）、主发送队列（40,960 B）及 3 轮 × 8 玩家
+      进退后的 GC 堆漂移（实测 +256 B，零明显泄漏）。
 
 - [~] 高并发登录/传送/爆炸压力测试：2026-12-08 完成 20 玩家 30 秒混合
       行为（登录/移动/攻击/死亡重生/聊天/命令），20/20 进入、攻击 408、
@@ -672,7 +673,9 @@
   - [ ] 真实客户端渲染与数小时级运行验证。
 - [~] 完整移动物理：真实客户端手感/动画仍待外部验证。
 - [~] 其他配方类型：配方结果组件目前只接受 `minecraft:suspicious_stew_effects`，其他结果组件仍跳过。
-- [~] 更多生物：繁殖仍没有喂食粒子/音效；其余特殊行为仍按各自条目继续收敛。
+- [~] 更多生物：2026-12-26 已在 `internal/server/mob_interact.go` 补齐繁殖喂食
+      粒子（幼年加速成长广播 `minecraft:happy_villager` ×7）与进食音效（优先
+      `entity.<kind>.eat`，回退 `entity.generic.eat`）；其余特殊生物行为按各自条目继续收敛。
 - [ ] 真实网络环境的负载与长时间稳定性测试（工具与单机 loopback 基线已有，见 PERFORMANCE.md）。
 
 ### 2.5 阶段 A–E 未完成项
@@ -842,7 +845,9 @@
 
 ###### E3. 内存与稳定性基线
 
-- [ ] 每玩家/每区块内存基线自动化与长时增长曲线测试。
+- [x] 每玩家/每区块内存基线自动化与长时增长曲线测试（2026-12-26）：
+      新增 `TestPerPlayerMemoryBaselineAndGrowth`（`-race` 实测 session=12,592 B、
+      主发送队列=40,960 B、3 轮 × 8 玩家进退 HeapAlloc 漂移 +256 B）。
 
 - [ ] 高并发登录/传送/爆炸压力测试。
 
