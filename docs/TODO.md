@@ -318,15 +318,22 @@
 
 ##### P3-2 性能与内存
 
-- [~] 区块生成 region worker 与邻域缓存，减少重复 3×3 生成（2026-12-10 已完成
-      邻域复用阶段）：plain 基础地形快照可复用，中心区块经
-      `materializeCachedBase` 展开；8 个邻域地物与缺失 5×5 基础地形进同一
-      region worker 池。测试/背景观测见 TODO_ARCHIVE.md §1.23；仍缺完整
-      “区块生成 region worker”与冷路径基准的同机 A/B。
+- [x] 区块生成 region worker 与邻域缓存，减少重复 3×3 生成（2026-12-10 完成
+      邻域复用；2026-12-26 完成持久化 regionWorkerPool 与同机 A/B 基准）：
+      在 `internal/world/vanilla/region_worker.go` 实现有界持久化工作窃取池
+      `regionWorkerPool`（上限 16、每 worker 复用温热 `Router` 会话、空闲 2s
+      回收、防重入死锁 `inRegionWorker` 守卫）与批量区域入口 `GenerateRegion`，
+      消除每区块 3 次临时起停 goroutine 池。2 核同机冷路径 A/B（`BenchmarkRegionWorkerAB`，
+      2×2 主世界区块，`-count=3` 中位）：串行 1091.1ms → `SingleChunk_RegionPool`
+      655.0ms（1.67×，−40.0%），`GenerateRegion_BatchPool` 853.3ms（−21.8%）。
 
-- [~] 区块编码/压缩/发送零拷贝或缓冲复用：区块编码缓冲池、共享压缩帧缓存、
-      入站 zlib 解压器池与单次分配的压缩帧已接入（PERFORMANCE 3.70）；
-      区块压缩发送仍是“压缩后复制进帧”，未做到真正零拷贝。
+- [x] 区块编码/压缩/发送零拷贝或缓冲复用（2026-12-26 完成真正零拷贝池化帧）：
+      `internal/protocol/frame.go` 通过 10 字节头部预留 + 内嵌 `frameSliceWriter`
+      原地压缩回填 VarInt 前缀消除压缩后负载拷贝，新增原子引用计数池化帧
+      `PooledFrame` / `CompressPacketFramePooled`（60 KB 稳态 **0 allocs/op**）；
+      服务端 `chunkPacketPooled`、`sessionOutput`、`writeChunkFrame`、`streamChunks`、
+      `light_schedule.go` 与 `idle.go` 全链路按引用计数共享与归还，并补齐
+      `chunkEncodePool` 扩容回写；`BenchmarkChunkPacketCacheHit` 保持 84.6ns / 0 allocs/op。
 
 - [x] 实体 tick 与 AI 的分区/批处理（2026-12-10 完成批处理；2026-12-26 完成
       跨生物 AI 分区并行）：新增有界复用工作池 `aiWorkerPool` 与每工作协程
@@ -793,13 +800,21 @@
 
 ###### E1. 区块生成与网络发送性能
 
-- [~] 完整“区块生成 region worker”与同机 A/B benchmark：已有区块帧
-      缓存/编码池与 chunk 生成并行预取；完整 region worker 尚未落地。
+- [x] 完整“区块生成 region worker”与同机 A/B benchmark：2026-12-26 在
+      `internal/world/vanilla/region_worker.go` 落地持久化有界工作窃取池
+      `regionWorkerPool`（每 worker 常驻温热会话、空闲 2s 回收、并发调用零死锁、
+      防重入守卫）与 `Router.GenerateRegion`，替代 `feature_region.go` 每区块
+      3 次临时 goroutine 池；`TestRegionWorkerPoolMatchesSerial` /
+      `TestGenerateRegionMatchesSingleChunk` / `TestRegionWorkerPoolConcurrentCallersNoRace`
+      在 `-race` 下全绿；2 核同机冷路径 A/B（`BenchmarkRegionWorkerAB`）：
+      串行 1091.1ms → 持久化池 655.0ms（1.67×，−40.0%）。
 
-- [~] 区块编码/压缩/发送缓冲区复用，推进真正零拷贝：本轮移除
-      `WritePacketWithCompression` 的中间 frame 复制（同步写路径栈前缀 +
-      池化压缩缓冲），并移除 sessionOutput 溢出批次的临时切片分配；
-      见 `PERFORMANCE.md` E1/E2 记录。网络队列帧仍由接收方拥有。
+- [x] 区块编码/压缩/发送缓冲区复用，推进真正零拷贝：2026-12-26 在
+      `internal/protocol/frame.go` 落地 10 字节头部预留原地 zlib 压缩与
+      原子引用计数池化帧 `PooledFrame`（`CompressPacketFramePooled` 稳态 0 allocs/op、
+      零负载拷贝），并贯穿 `chunkPacketPooled`、`chunkPackets` LRU 淘汰/空闲清理、
+      `sessionOutput` 异步写队列/溢出缓冲/退出排空；`internal/protocol` 全包与
+      `TestChunk|TestCache|TestSessionOutput|TestIdle|TestLight` 在 `-race` 下全绿。
 
 - [ ] 压缩 CPU 时间与区块生成瓶颈 profiling。
 
