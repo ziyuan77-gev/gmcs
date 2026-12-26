@@ -52,6 +52,7 @@ type aiSenses struct {
 //   - nearest 是最近的、有视线的可攻击玩家；
 //   - retained/attacker/owner 目标供后续优先级覆盖；
 //   - ownerAttacker/ownerTarget 只对驯服狼生效。
+//
 // mobTargetsFingerprint 对一次目标快照做低成本校验，确保复用 aiContext
 // 时目标坐标/可攻击性/隐身变化能失效感知缓存。
 func mobTargetsFingerprint(targets []mobTargetPlayer) uint64 {
@@ -81,6 +82,11 @@ func mobTargetsFingerprint(targets []mobTargetPlayer) uint64 {
 	return h
 }
 
+// senseMob 从 tickMobs 原样抽取的玩家感知：
+//   - nearestPlayer/playerDistance 含旁观者，用于反弃用；
+//   - nearest 是最近的、有视线的可攻击玩家；
+//   - retained/attacker/owner 目标供后续优先级覆盖；
+//   - ownerAttacker/ownerTarget 只对驯服狼生效。
 func (s *Server) senseMob(ctx *aiContext) {
 	if ctx == nil || ctx.m == nil {
 		return
