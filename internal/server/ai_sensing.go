@@ -6,6 +6,7 @@ package server
 
 import (
 	"math"
+	"unsafe"
 
 	"gmcs/internal/protocol"
 	"gmcs/internal/world"
@@ -51,12 +52,43 @@ type aiSenses struct {
 //   - nearest 是最近的、有视线的可攻击玩家；
 //   - retained/attacker/owner 目标供后续优先级覆盖；
 //   - ownerAttacker/ownerTarget 只对驯服狼生效。
+// mobTargetsFingerprint 对一次目标快照做低成本校验，确保复用 aiContext
+// 时目标坐标/可攻击性/隐身变化能失效感知缓存。
+func mobTargetsFingerprint(targets []mobTargetPlayer) uint64 {
+	const offset64 = 1469598103934665603
+	const prime64 = 1099511628211
+	h := uint64(offset64) ^ uint64(len(targets))
+	mix := func(v uint64) {
+		h ^= v
+		h *= prime64
+	}
+	for i := range targets {
+		t := &targets[i]
+		mix(uint64(t.dim))
+		mix(math.Float64bits(t.x))
+		mix(math.Float64bits(t.y))
+		mix(math.Float64bits(t.z))
+		mix(uint64(uintptr(unsafe.Pointer(t.player))))
+		var flags uint64
+		if t.attackable {
+			flags |= 1
+		}
+		if t.invisible {
+			flags |= 2
+		}
+		mix(flags)
+	}
+	return h
+}
+
 func (s *Server) senseMob(ctx *aiContext) {
 	if ctx == nil || ctx.m == nil {
 		return
 	}
 	m := ctx.m
-	if ctx.sensesReady && m.X == ctx.sensesX && m.Y == ctx.sensesY && m.Z == ctx.sensesZ {
+	fingerprint := mobTargetsFingerprint(ctx.targets)
+	if ctx.sensesReady && ctx.sensesTargetFingerprint == fingerprint &&
+		m.X == ctx.sensesX && m.Y == ctx.sensesY && m.Z == ctx.sensesZ {
 		return
 	}
 	w := ctx.w
@@ -66,6 +98,7 @@ func (s *Server) senseMob(ctx *aiContext) {
 	ctx.senses = computeMobSenses(s, w, m, ctx.stats, ctx.targets)
 	ctx.sensesReady = true
 	ctx.sensesX, ctx.sensesY, ctx.sensesZ = m.X, m.Y, m.Z
+	ctx.sensesTargetFingerprint = fingerprint
 }
 
 // aiBrainSensors 是一次 Brain tick 的结构化环境/状态快照（Phase 4.1）。

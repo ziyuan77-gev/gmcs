@@ -4326,6 +4326,7 @@ func (s *Server) tickMobs(players []*session) {
 				ctx.senses = senses
 				ctx.sensesReady = true
 				ctx.sensesX, ctx.sensesY, ctx.sensesZ = sensesX, sensesY, sensesZ
+				ctx.sensesTargetFingerprint = mobTargetsFingerprint(targets)
 			}
 			if pre != nil && pre.eggReady {
 				ctx.eggReady = true
