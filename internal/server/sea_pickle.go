@@ -29,16 +29,16 @@ type seaPickleStateRange struct {
 	states [4][2]uint16
 }
 
-var cachedSeaPickleRange = sync.OnceValue(func() seaPickleStateRange {
+var cachedSeaPickleRange = sync.OnceValue(func() *seaPickleStateRange {
 	base, found := registry.BlockStateIDs[seaPickleBlockName]
 	if !found {
-		return seaPickleStateRange{}
+		return &seaPickleStateRange{}
 	}
 	r, found := registry.BlockStateRangeOf(base)
 	if !found || r.Name != seaPickleBlockName || r.End-r.Start != 7 || base != r.Start {
-		return seaPickleStateRange{}
+		return &seaPickleStateRange{}
 	}
-	table := seaPickleStateRange{start: r.Start, end: r.End, valid: true}
+	table := &seaPickleStateRange{start: r.Start, end: r.End, valid: true}
 	for offset := 0; offset < 8; offset++ {
 		pickles := offset/2 + 1
 		waterlogged := offset%2 == 0

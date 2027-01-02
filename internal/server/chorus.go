@@ -30,8 +30,8 @@ type chorusStateMeta struct {
 	plantOK       [64]bool
 }
 
-var chorusMetaCached = sync.OnceValue(func() chorusStateMeta {
-	var m chorusStateMeta
+var chorusMetaCached = sync.OnceValue(func() *chorusStateMeta {
+	m := new(chorusStateMeta)
 	if def, ok := registry.BlockStateIDs[chorusFlowerName]; ok {
 		if r, ok := registry.BlockStateRangeOf(def); ok {
 			m.flowerRange = r
@@ -82,7 +82,7 @@ var chorusHorizOffsets = [4][3]int{
 	{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0},
 }
 
-func r1306IsChorusState(m chorusStateMeta, state uint16) bool {
+func r1306IsChorusState(m *chorusStateMeta, state uint16) bool {
 	if state == world.AirBlock {
 		return false
 	}
@@ -91,8 +91,7 @@ func r1306IsChorusState(m chorusStateMeta, state uint16) bool {
 }
 
 var r1807ChorusMetaPtr = sync.OnceValue(func() *chorusStateMeta {
-	m := chorusMetaCached()
-	return &m
+	return chorusMetaCached()
 })
 
 func r1807ChorusPosHash(x, y, z int) uint32 {
@@ -104,7 +103,7 @@ func isChorusState(state uint16) bool {
 	if state == world.AirBlock {
 		return false
 	}
-	return r1306IsChorusState(*r1807ChorusMetaPtr(), state)
+	return r1306IsChorusState(r1807ChorusMetaPtr(), state)
 }
 
 func (s *Server) setChorusBlock(w *world.World, dim world.Dimension, pos [3]int, state uint16) bool {
@@ -115,7 +114,7 @@ func (s *Server) setChorusBlock(w *world.World, dim world.Dimension, pos [3]int,
 	return true
 }
 
-func (s *Server) r1306ChorusPlantState(w *world.World, m chorusStateMeta, pos [3]int) (uint16, bool) {
+func (s *Server) r1306ChorusPlantState(w *world.World, m *chorusStateMeta, pos [3]int) (uint16, bool) {
 	mask := 0
 	for i, off := range chorusNeighborOffsets {
 		state := w.BlockAtNoLoad(pos[0]+off[0], pos[1]+off[1], pos[2]+off[2])
@@ -128,7 +127,7 @@ func (s *Server) r1306ChorusPlantState(w *world.World, m chorusStateMeta, pos [3
 
 // chorusPlantState 计算紫颂植物的连接属性。
 func (s *Server) chorusPlantState(w *world.World, pos [3]int) (uint16, bool) {
-	return s.r1306ChorusPlantState(w, *r1807ChorusMetaPtr(), pos)
+	return s.r1306ChorusPlantState(w, r1807ChorusMetaPtr(), pos)
 }
 
 // tickChorusAt 是 ChorusFlowerBlock.randomTick 的简化但可玩实现：
@@ -171,7 +170,7 @@ func (s *Server) tickChorusAt(w *world.World, key containerKey, state uint16) {
 			if below == world.AirBlock {
 				continue
 			}
-			if !r1306IsChorusState(*m, below) && (!m.hasEndStone || below != m.endStoneState) {
+			if !r1306IsChorusState(m, below) && (!m.hasEndStone || below != m.endStoneState) {
 				continue
 			}
 			s.growChorusFlower(w, key.dim, [3]int{tx, ty, tz}, age+1)
@@ -180,7 +179,7 @@ func (s *Server) tickChorusAt(w *world.World, key containerKey, state uint16) {
 	}
 	// 当前花在尝试生长后变为植物；没有可生长方向时保留花并进入成熟态。
 	pos := [3]int{key.x, key.y, key.z}
-	if plant, ok := s.r1306ChorusPlantState(w, *m, pos); ok {
+	if plant, ok := s.r1306ChorusPlantState(w, m, pos); ok {
 		s.setChorusBlock(w, key.dim, pos, plant)
 	}
 	if age >= 4 && m.flowerAgeOK[5] {
@@ -205,7 +204,7 @@ func (s *Server) growChorusFlower(w *world.World, dim world.Dimension, pos [3]in
 // 避免留下悬浮的紫颂方块。
 func (s *Server) removeChorusConnected(w *world.World, dim world.Dimension, x, y, z int) {
 	type pos [3]int
-	m := *r1807ChorusMetaPtr()
+	m := r1807ChorusMetaPtr()
 	var queueBuf [64]pos
 	queueBuf[0] = pos{x, y, z}
 	queue := queueBuf[:1]

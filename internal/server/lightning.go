@@ -299,8 +299,8 @@ type r1705LightningTableData struct {
 	rodInfo [65536]r1705LightningRodTransition
 }
 
-var r1705LightningTables = sync.OnceValue(func() r1705LightningTableData {
-	var d r1705LightningTableData
+var r1705LightningTables = sync.OnceValue(func() *r1705LightningTableData {
+	d := new(r1705LightningTableData)
 	for name := range lightningRodBlockNames {
 		def, ok := registry.BlockStateIDs[name]
 		if !ok {

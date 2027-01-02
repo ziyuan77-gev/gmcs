@@ -59,8 +59,8 @@ type r1705DripstoneTableData struct {
 	dripstoneBlockOK    bool
 }
 
-var r1705DripstoneTables = sync.OnceValue(func() r1705DripstoneTableData {
-	var d r1705DripstoneTableData
+var r1705DripstoneTables = sync.OnceValue(func() *r1705DripstoneTableData {
+	d := new(r1705DripstoneTableData)
 	if water, ok := registry.BlockStateIDs[waterBlockName]; ok {
 		d.waterState, d.waterOK = water, true
 	}

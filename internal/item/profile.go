@@ -34,12 +34,21 @@ type PlayerProfile struct {
 const maxProfileProperties = 16
 
 func profileTextValid(s string) bool {
-	if !utf8.ValidString(s) {
-		return false
-	}
-	for _, r := range s {
-		if r < 0x20 || r == 0x7f {
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if b < 0x20 || b == 0x7f {
 			return false
+		}
+		if b >= 0x80 {
+			if !utf8.ValidString(s[i:]) {
+				return false
+			}
+			for j := i + 1; j < len(s); j++ {
+				if s[j] < 0x20 || s[j] == 0x7f {
+					return false
+				}
+			}
+			return true
 		}
 	}
 	return true

@@ -67,8 +67,8 @@ type r1908PiglinBarterTableData struct {
 	hasSoulSpeed    bool
 }
 
-var r1908CachedPiglinBarter = sync.OnceValue(func() r1908PiglinBarterTableData {
-	var data r1908PiglinBarterTableData
+var r1908CachedPiglinBarter = sync.OnceValue(func() *r1908PiglinBarterTableData {
+	data := new(r1908PiglinBarterTableData)
 	if id, ok := registry.EnchantmentID("minecraft:soul_speed"); ok {
 		if maxLevel, ok := registry.EnchantmentMaxLevel(id); ok && maxLevel > 0 {
 			data.soulSpeedID = id

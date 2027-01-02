@@ -49,8 +49,8 @@ type mobInteractIDCache struct {
 	eatSoundOK        [mobKindCount]bool
 }
 
-var mobInteractIDs = sync.OnceValue(func() mobInteractIDCache {
-	var c mobInteractIDCache
+var mobInteractIDs = sync.OnceValue(func() *mobInteractIDCache {
+	c := new(mobInteractIDCache)
 	c.saddle = registry.ItemIDs["minecraft:saddle"]
 	c.lead = registry.ItemIDs["minecraft:lead"]
 	c.nameTag = registry.ItemIDs["minecraft:name_tag"]

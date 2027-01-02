@@ -39,8 +39,8 @@ var (
 	dragonEndGatewayTypeID = sync.OnceValues(func() (int32, bool) {
 		return registry.StaticEntryID("minecraft:block_entity_type", "minecraft:end_gateway")
 	})
-	dragonGatewayOffsets = sync.OnceValue(func() [20][2]int {
-		var offsets [20][2]int
+	dragonGatewayOffsets = sync.OnceValue(func() *[20][2]int {
+		offsets := new([20][2]int)
 		for i := range offsets {
 			angle := 2 * math.Pi * float64(i) / 20
 			offsets[i][0] = int(math.Round(math.Cos(angle) * 96))

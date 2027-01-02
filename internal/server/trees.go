@@ -85,8 +85,8 @@ type r1705TreeTableData struct {
 	dirtSoil    [1024]uint64
 }
 
-var r1705TreeTables = sync.OnceValue(func() r1705TreeTableData {
-	var d r1705TreeTableData
+var r1705TreeTables = sync.OnceValue(func() *r1705TreeTableData {
+	d := new(r1705TreeTableData)
 	entries := [5]struct {
 		kind     saplingTreeKind
 		name     string

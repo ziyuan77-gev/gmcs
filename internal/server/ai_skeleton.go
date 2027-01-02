@@ -35,15 +35,15 @@ func skeletonBowKind(kind mobKind) bool {
 // speed*skeletonStrafeSpeedMultiplier。目标重合、超出射击距离或非弓骷髅
 // 时返回零位移。调用方必须持有 entityMu。
 func skeletonStrafeStep(m *mob, px, pz, speed float64) (dx, dz float64) {
-	if m == nil || m.Dead || !skeletonBowKind(m.Kind) || !isFiniteFloat64(speed) || speed <= 0 {
-		return 0, 0
-	}
-	if !isFiniteFloat64(m.X) || !isFiniteFloat64(m.Z) || !isFiniteFloat64(px) || !isFiniteFloat64(pz) {
+	if m == nil || m.Dead || !skeletonBowKind(m.Kind) || !(speed > 0) || math.IsInf(speed, 1) {
 		return 0, 0
 	}
 	vx, vz := px-m.X, pz-m.Z
 	ax, az := math.Abs(vx), math.Abs(vz)
-	if ax > skeletonMaxRange || az > skeletonMaxRange || ax+az < skeletonMinRange {
+	if !(ax <= skeletonMaxRange && az <= skeletonMaxRange && ax+az >= skeletonMinRange) {
+		return 0, 0
+	}
+	if !isFiniteFloat64(m.X) || !isFiniteFloat64(m.Z) || !isFiniteFloat64(px) || !isFiniteFloat64(pz) {
 		return 0, 0
 	}
 	// 平方距离预检快速剔除明显越界情况，命中射程时保留 math.Hypot 以确保黄金轨迹逐比特一致。

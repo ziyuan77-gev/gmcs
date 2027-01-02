@@ -6,7 +6,6 @@ package server
 
 import (
 	"math"
-	"sync"
 
 	"gmcs/internal/world"
 )
@@ -50,14 +49,6 @@ const (
 	ravagerRoarKnockbackRise = 0.2
 )
 
-var r1905RaiderPreyMask = sync.OnceValue(func() [256]bool {
-	var mask [256]bool
-	mask[mobVillager] = true
-	mask[mobWanderingTrader] = true
-	mask[mobIronGolem] = true
-	return mask
-})
-
 // ravagerRoarAffectsMob 报告生物是否会受到劫掠兽咆哮的伤害：原版谓词是
 // `!(entity instanceof Raider)`，即灾厄村民（掠夺者/卫道士/唤魔者/幻术师/
 // 劫掠兽/女巫）免疫；玩家不是 Raider，因此仍然会被咆哮伤害。
@@ -67,8 +58,12 @@ func ravagerRoarAffectsMob(m *mob) bool {
 
 // raiderPreyKind 报告该生物是否会被灾厄村民主动攻击。
 func raiderPreyKind(kind mobKind) bool {
-	mask := r1905RaiderPreyMask()
-	return mask[kind]
+	switch kind {
+	case mobVillager, mobWanderingTrader, mobIronGolem:
+		return true
+	default:
+		return false
+	}
 }
 
 // nearestRaiderPreyLocked 返回灾厄村民 followRange 内最近的村民/商人/铁傀儡。

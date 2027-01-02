@@ -73,8 +73,8 @@ func r1705DecodeAttachOffset(code uint8) (dx, dy, dz int, ok bool) {
 	return 0, 0, 0, false
 }
 
-var r1705SupportDropTables = sync.OnceValue(func() r1705SupportDropTableData {
-	var d r1705SupportDropTableData
+var r1705SupportDropTables = sync.OnceValue(func() *r1705SupportDropTableData {
+	d := new(r1705SupportDropTableData)
 	if water, ok := registry.BlockStateIDs["minecraft:water"]; ok {
 		d.waterState, d.waterOK = water, true
 	}

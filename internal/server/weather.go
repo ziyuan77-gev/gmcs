@@ -339,8 +339,8 @@ func (s *Server) entityInRain(dim world.Dimension, x, y, z, maxY float64) bool {
 	return s.isRainingAt(dim, int(math.Floor(x)), top, int(math.Floor(z)))
 }
 
-var r1705SkyBlockBits = sync.OnceValue(func() [1024]uint64 {
-	var bits [1024]uint64
+var r1705SkyBlockBits = sync.OnceValue(func() *[1024]uint64 {
+	bits := new([1024]uint64)
 	for _, def := range registry.BlockStateIDs {
 		r, ok := registry.BlockStateRangeOf(def)
 		if !ok {

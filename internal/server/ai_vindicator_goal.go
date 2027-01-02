@@ -10,8 +10,8 @@ import (
 	"sync"
 )
 
-var r1904MobRaiderKindTable = sync.OnceValue(func() [mobKindCount]bool {
-	var table [mobKindCount]bool
+var r1904MobRaiderKindTable = sync.OnceValue(func() *[mobKindCount]bool {
+	table := new([mobKindCount]bool)
 	for kind := mobKind(0); kind < mobKindCount; kind++ {
 		table[kind] = mobRaiderKind(kind)
 	}

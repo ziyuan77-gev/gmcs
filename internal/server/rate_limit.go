@@ -243,13 +243,29 @@ func remoteIPKey(remoteAddr string) string {
 	if addr == "" {
 		return ""
 	}
-	host := addr
-	if h, _, err := net.SplitHostPort(addr); err == nil {
-		host = h
-	} else if len(addr) >= 2 && addr[0] == '[' && addr[len(addr)-1] == ']' {
-		host = addr[1 : len(addr)-1]
+	firstColon := strings.IndexByte(addr, ':')
+	if firstColon < 0 {
+		return addr
 	}
-	if strings.Contains(host, ":") {
+	// Fast path: IPv4:port without brackets (avoids net.SplitHostPort error allocs).
+	if addr[0] != '[' && strings.LastIndexByte(addr, ':') == firstColon {
+		return addr[:firstColon]
+	}
+	host := addr
+	if addr[0] == '[' {
+		if end := strings.IndexByte(addr, ']'); end > 0 {
+			if end == len(addr)-1 {
+				host = addr[1:end]
+			} else if end+1 < len(addr) && addr[end+1] == ':' && strings.IndexByte(addr[end+2:], ':') < 0 {
+				host = addr[1:end]
+			} else if h, _, err := net.SplitHostPort(addr); err == nil {
+				host = h
+			}
+		}
+	} else if h, _, err := net.SplitHostPort(addr); err == nil {
+		host = h
+	}
+	if strings.IndexByte(host, ':') >= 0 {
 		if ip := net.ParseIP(host); ip != nil {
 			if v4 := ip.To4(); v4 != nil {
 				return v4.String()

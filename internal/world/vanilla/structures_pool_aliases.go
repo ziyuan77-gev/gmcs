@@ -117,7 +117,7 @@ func resolveStructurePoolAliases(def structureDefinition, random *legacyRandom) 
 	if len(def.PoolAliases) == 0 {
 		return nil
 	}
-	aliases := make(map[string]string, len(def.PoolAliases))
+	aliases := make(map[string]string)
 	applyPoolAliasBindings(def.PoolAliases, aliases, random)
 	return aliases
 }

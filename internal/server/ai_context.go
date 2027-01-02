@@ -18,8 +18,8 @@ var r1804TridentItemID = sync.OnceValues(func() (int32, bool) {
 	return id, ok
 })
 
-var r1804TamableNotZombieNautilus = sync.OnceValue(func() [mobKindCount]bool {
-	var table [mobKindCount]bool
+var r1804TamableNotZombieNautilus = sync.OnceValue(func() *[mobKindCount]bool {
+	table := new([mobKindCount]bool)
 	for kind := mobKind(0); kind < mobKindCount; kind++ {
 		if isTamableMob(kind) && kind != mobZombieNautilus {
 			table[kind] = true

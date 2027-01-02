@@ -97,8 +97,8 @@ type r1806DragonNodeBase struct {
 	yAdjustment int
 }
 
-var r1806DragonNodeBaseCoords = sync.OnceValue(func() [dragonNodeCount]r1806DragonNodeBase {
-	var base [dragonNodeCount]r1806DragonNodeBase
+var r1806DragonNodeBaseCoords = sync.OnceValue(func() *[dragonNodeCount]r1806DragonNodeBase {
+	base := new([dragonNodeCount]r1806DragonNodeBase)
 	for i := 0; i < dragonNodeCount; i++ {
 		var nodeX, nodeZ int
 		yAdjustment := 5

@@ -120,12 +120,12 @@ type r1907TurtleEggTable struct {
 	entries [12]r1907TurtleEggEntry
 }
 
-var r1907TurtleEggTableCached = sync.OnceValue(func() r1907TurtleEggTable {
+var r1907TurtleEggTableCached = sync.OnceValue(func() *r1907TurtleEggTable {
 	r, ok := turtleEggRangeCached()
 	if !ok {
-		return r1907TurtleEggTable{}
+		return &r1907TurtleEggTable{}
 	}
-	out := r1907TurtleEggTable{start: r.Start, end: r.End, ok: true}
+	out := &r1907TurtleEggTable{start: r.Start, end: r.End, ok: true}
 	for i := 0; i < 12; i++ {
 		eggs := i/3 + 1
 		hatch := i % 3
