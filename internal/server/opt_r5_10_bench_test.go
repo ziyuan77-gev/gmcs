@@ -1,6 +1,7 @@
 package server
 
 import (
+	"io"
 	"testing"
 
 	"gmcs/internal/config"
@@ -169,7 +170,7 @@ func BenchmarkOptR510_TickXPOrbs(b *testing.B) {
 	spawnX, spawnY, spawnZ := srv.spawnPositionFor(world.DimensionOverworld)
 	players := make([]*session, 4)
 	for i := range players {
-		p := &session{entityID: int32(100 + i)}
+		p := &session{entityID: int32(100 + i), writer: io.Discard}
 		p.joined.Store(true)
 		p.gameMode.Store(uint32(config.GameModeSurvival))
 		p.setPlayerPosition(spawnX+float64(i*40), spawnY, spawnZ, 0, 0)
