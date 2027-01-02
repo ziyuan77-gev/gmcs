@@ -108,14 +108,14 @@ func BenchmarkR2105_CatCollarColorForStack(b *testing.B) {
 	if err != nil {
 		b.Fatalf("FromName red_dye: %v", err)
 	}
-	var sink uint8
+	var sink int
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		c, ok := catCollarColorForStack(dye)
 		if !ok {
 			b.Fatal("expected dye match")
 		}
-		sink += c
+		sink += int(c)
 	}
 	if sink == 0 {
 		b.Fatal("unreachable")
